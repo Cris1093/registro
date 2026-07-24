@@ -149,6 +149,22 @@
   .chart-axis{display:flex;justify-content:space-between;margin-top:8px;font-size:10px;color:var(--muted);
     letter-spacing:.08em}
 
+  /* ---------- analisi per periodo ---------- */
+  .seg{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:14px}
+  .seg button{flex:1;background:var(--ink-2);border:0;border-right:1px solid var(--line);
+    color:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;padding:11px 4px;cursor:pointer}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--ember);color:#120803;font-weight:600}
+  .navrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+  .navrow .plab{font-family:var(--display);font-weight:600;font-size:22px;letter-spacing:.01em;
+    text-align:center;flex:1;text-transform:capitalize}
+  .navb{background:var(--ink-2);border:1px solid var(--line);color:var(--paper);
+    font-family:var(--mono);font-size:18px;line-height:1;width:40px;height:36px;
+    border-radius:2px;cursor:pointer;flex:0 0 40px}
+  .navb:disabled{opacity:.3;cursor:default}
+  .navb:active:not(:disabled){border-color:var(--ember);color:var(--ember)}
+
   /* ---------- impostazioni / dati ---------- */
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
   .grid2 .full{grid-column:1/-1}
@@ -258,6 +274,29 @@
 
   <hr class="rule">
 
+  <div class="eyebrow">Analisi per periodo</div>
+  <div class="seg" id="seg">
+    <button data-k="d">Giorno</button>
+    <button data-k="w" class="on">Settimana</button>
+    <button data-k="m">Mese</button>
+    <button data-k="y">Anno</button>
+  </div>
+  <div class="navrow">
+    <button class="navb" id="pPrev" aria-label="Periodo precedente">‹</button>
+    <span class="plab" id="pLabel">—</span>
+    <button class="navb" id="pNext" aria-label="Periodo successivo" disabled>›</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">Sigarette</div><div class="v" id="pN">0</div><div class="n" id="pNn">—</div></div>
+    <div class="stat"><div class="k">Media al giorno</div><div class="v" id="pAvg">—</div><div class="n" id="pAvgn">—</div></div>
+    <div class="stat"><div class="k">Più a lungo senza</div><div class="v" id="pGap">—</div><div class="n">intervallo nel periodo</div></div>
+    <div class="stat"><div class="k">Risparmio</div><div class="v" id="pEur">—</div><div class="n" id="pEurn">—</div></div>
+  </div>
+  <p class="hint" id="pHint"></p>
+
+  <hr class="rule">
+
   <div class="eyebrow">Impostazioni</div>
   <div class="grid2">
     <div class="full">
@@ -279,15 +318,16 @@
 
   <div class="eyebrow">Dati</div>
   <div class="data-row">
-    <button class="ghost" id="exportBtn">Esporta backup</button>
-    <button class="ghost" id="importBtn">Importa backup</button>
+    <button class="ghost" id="exportBtn">Scarica backup</button>
+    <button class="ghost" id="importBtn">Ripristina backup</button>
     <button class="ghost" id="wipeBtn">Cancella storico</button>
     <button class="ghost" id="outBtn">Esci</button>
-    <input type="file" id="fileIn" accept="application/json,.json">
+    <input type="file" id="fileIn" accept=".json,application/json,text/json,text/plain">
   </div>
   <p class="foot">
     I dati stanno sul tuo account Supabase: cambi telefono, accedi, e ritrovi tutto.<br>
-    Il tap funziona anche offline — le voci restano in coda e si sincronizzano da sole.
+    Il tap funziona anche offline — le voci restano in coda e si sincronizzano da sole.<br>
+    <span id="sessInfo"></span>
   </p>
 </div>
 
@@ -304,6 +344,10 @@
   var SUPA_URL = "https://uegrpbpkjkcexnwxystb.supabase.co";
   var SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVlZ3JwYnBramtjZXhud3h5c3RiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4ODczODgsImV4cCI6MjEwMDQ2MzM4OH0.QIPeIlcQTRo7YkxHg4w-sQhICUBhsV6tln2sGiN_o1U";
   /* ========================================================== */
+
+  /* Giorni di validità dell'accesso su questo dispositivo.
+     È una finestra scorrevole: ogni apertura la sposta in avanti. */
+  var SESSION_DAYS = 14;
 
   var SESS_K = "reg_sess", DATA_K = "reg_data_";
   var sess = null;
@@ -378,6 +422,8 @@
       method:"POST",
       headers:{"Content-Type":"application/json","apikey":SUPA_KEY},
       body:JSON.stringify(body)
+    }).catch(function(){
+      var e = new Error("rete non raggiungibile"); e.net = true; throw e;
     }).then(function(r){
       return r.json().then(function(j){
         if(!r.ok) throw new Error(j.error_description || j.msg || j.message || "errore");
@@ -388,13 +434,32 @@
   function setSession(j){
     if(!j || !j.access_token) return false;
     sess = {at:j.access_token, rt:j.refresh_token, uid:jwtSub(j.access_token),
-            email:(j.user && j.user.email) || (sess && sess.email) || ""};
+            email:(j.user && j.user.email) || (sess && sess.email) || "",
+            until:Date.now() + SESSION_DAYS*86400000};
     saveSess(); return true;
+  }
+  function touchSession(){
+    if(!sess) return;
+    sess.until = Date.now() + SESSION_DAYS*86400000;
+    saveSess();
+  }
+  function sessionAlive(){
+    return !!(sess && sess.at && (!sess.until || Date.now() < sess.until));
+  }
+  function hardLogout(msg){
+    sess = null; saveSess();
+    $("app").classList.add("hide");
+    $("gate").classList.remove("hide");
+    setMode("in");
+    if(msg) $("gateErr").textContent = msg;
   }
   function refresh(){
     if(!sess || !sess.rt) return Promise.reject(new Error("no session"));
     return authCall("token?grant_type=refresh_token", {refresh_token:sess.rt}).then(function(j){
       if(!setSession(j)) throw new Error("refresh fallito");
+    }).catch(function(e){
+      if(!e.net) hardLogout("Sessione scaduta. Accedi di nuovo.");
+      throw e;
     });
   }
 
@@ -503,6 +568,12 @@
   function renderSync(){
     var dot = $("dot"), txt = $("syncTxt");
     $("who").textContent = sess ? sess.email : "";
+    var si = $("sessInfo");
+    if(si && sess && sess.until){
+      var d = new Date(sess.until);
+      si.textContent = "Accesso valido su questo dispositivo fino al " +
+        pad(d.getDate()) + "/" + pad(d.getMonth()+1) + ", rinnovato a ogni apertura.";
+    }
     var q = pend.length + (dirtyCfg?1:0) + Object.keys(dirtyDays).length;
     if(syncing){ dot.className = "dot wait"; txt.textContent = "sincronizzo…"; return; }
     if(q){ dot.className = "dot wait"; txt.textContent = q + " in coda"; return; }
@@ -665,7 +736,106 @@
     $("axL").textContent = pad(f.getDate())+"/"+pad(f.getMonth()+1);
 
     $("undoBtn").disabled = !log.length;
+    renderPeriod();
   }
+
+  /* ---------------- analisi per periodo ---------------- */
+  var MESI = ["gennaio","febbraio","marzo","aprile","maggio","giugno",
+              "luglio","agosto","settembre","ottobre","novembre","dicembre"];
+  var MESIB = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+  var pKind = "w", pOff = 0, DAY = 86400000;
+
+  function midnight(ts){ var d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
+
+  function periodRange(kind, off){
+    var s = new Date(); s.setHours(0,0,0,0); var e;
+    if(kind === "d"){
+      s.setDate(s.getDate()-off); e = new Date(s); e.setDate(e.getDate()+1);
+    } else if(kind === "w"){
+      s.setDate(s.getDate() - ((s.getDay()+6)%7) - off*7);
+      e = new Date(s); e.setDate(e.getDate()+7);
+    } else if(kind === "m"){
+      s = new Date(s.getFullYear(), s.getMonth()-off, 1);
+      e = new Date(s.getFullYear(), s.getMonth()+1, 1);
+    } else {
+      s = new Date(s.getFullYear()-off, 0, 1);
+      e = new Date(s.getFullYear()+1, 0, 1);
+    }
+    return {start:s.getTime(), end:e.getTime()};
+  }
+
+  function periodLabel(kind, r){
+    var s = new Date(r.start), e = new Date(r.end - DAY);
+    if(kind === "d"){
+      var pre = pOff === 0 ? "oggi · " : pOff === 1 ? "ieri · " : "";
+      return pre + s.getDate() + " " + MESIB[s.getMonth()] + " " + s.getFullYear();
+    }
+    if(kind === "w"){
+      return s.getDate() + " " + MESIB[s.getMonth()] + " – " + e.getDate() + " " + MESIB[e.getMonth()]
+             + (s.getFullYear() !== new Date().getFullYear() ? " " + s.getFullYear() : "");
+    }
+    if(kind === "m") return MESI[s.getMonth()] + " " + s.getFullYear();
+    return String(s.getFullYear());
+  }
+
+  function renderPeriod(){
+    var r = periodRange(pKind, pOff), now = Date.now();
+    var effEnd = Math.min(r.end, now);
+    $("pLabel").textContent = periodLabel(pKind, r);
+    $("pNext").disabled = pOff === 0;
+
+    if(effEnd <= r.start){
+      ["pN","pAvg","pGap","pEur"].forEach(function(id){ $(id).textContent = "—"; });
+      ["pNn","pAvgn","pEurn"].forEach(function(id){ $(id).textContent = "—"; });
+      $("pHint").textContent = "Periodo non ancora iniziato.";
+      return;
+    }
+
+    var inw = log.filter(function(t){ return t >= r.start && t < r.end; });
+    var n = inw.length;
+    var days = Math.max(1, Math.ceil((effEnd - r.start)/DAY));
+
+    $("pN").textContent = n;
+    $("pNn").textContent = days + (days === 1 ? " giorno nel periodo" : " giorni nel periodo");
+    $("pAvg").textContent = it(n/days);
+    var dl = Number(cfg.baseline) - n/days;
+    $("pAvgn").innerHTML = '<span class="' + (dl>0?"down":dl<0?"up":"") + '">' +
+      (dl>0?"−":"+") + it(Math.abs(dl)) + " vs riferimento</span>";
+
+    var pts = [r.start].concat(inw).concat([effEnd]), gap = 0;
+    for(var i = 1; i < pts.length; i++) if(pts[i]-pts[i-1] > gap) gap = pts[i]-pts[i-1];
+    $("pGap").textContent = fmtShort(gap);
+
+    var cnt = countsByDay(), savedCig = 0, counted = 0;
+    var from = r.start;
+    if(log.length) from = Math.max(from, midnight(log[0]));
+    var cur = new Date(from), last = new Date(effEnd - 1); last.setHours(0,0,0,0);
+    while(cur.getTime() <= last.getTime()){
+      var k = dstr(cur.getTime());
+      savedCig += expectedFor(k) - (cnt[k]||0);
+      counted++;
+      cur.setDate(cur.getDate()+1);
+    }
+    var e = $("pEur"), money = savedCig*unitPrice();
+    e.textContent = counted ? eur(money) : "—";
+    e.className = "v" + (money < 0 ? " up" : money > 0 ? " down" : "");
+    $("pEurn").textContent = counted
+      ? (savedCig >= 0 ? it(savedCig,0) + " non fumate" : it(-savedCig,0) + " oltre il previsto")
+      : "nessun giorno registrato";
+
+    $("pHint").textContent = counted && counted < days
+      ? "Il risparmio conta solo i " + counted + " giorni dopo la prima sigaretta registrata."
+      : "L'intervallo più lungo è calcolato dentro i confini del periodo selezionato.";
+  }
+
+  Array.prototype.forEach.call($("seg").children, function(b){
+    b.addEventListener("click", function(){
+      Array.prototype.forEach.call($("seg").children, function(x){ x.classList.remove("on"); });
+      b.classList.add("on"); pKind = b.dataset.k; pOff = 0; renderPeriod();
+    });
+  });
+  $("pPrev").addEventListener("click", function(){ pOff++; renderPeriod(); });
+  $("pNext").addEventListener("click", function(){ if(pOff > 0){ pOff--; renderPeriod(); } });
 
   /* ---------------- azioni ---------------- */
   $("addBtn").addEventListener("click", function(){
@@ -723,33 +893,120 @@
   });
 
   /* --- dati --- */
+  /* --- backup: creazione file --- */
+  function backupPayload(){
+    return JSON.stringify({
+      app:"registro", version:1,
+      exported_at:new Date().toISOString(),
+      account:sess ? sess.email : "",
+      cfg:cfg, overrides:overrides, log:log
+    }, null, 1);
+  }
   $("exportBtn").addEventListener("click", function(){
-    var blob = new Blob([JSON.stringify({log:log, cfg:cfg, overrides:overrides}, null, 1)], {type:"application/json"});
+    var name = "registro-" + dstr(Date.now()) + ".json";
+    var text = backupPayload();
+    var file = null;
+    try{ file = new File([text], name, {type:"application/json"}); }catch(e){}
+
+    if(file && navigator.canShare && navigator.canShare({files:[file]})){
+      navigator.share({files:[file], title:name})
+        .then(function(){ toast("Scegli “Salva su File”"); })
+        .catch(function(){});
+      return;
+    }
+    var blob = new Blob([text], {type:"application/json"});
     var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = "registro-" + dstr(Date.now()) + ".json";
+    a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
   });
+
+  /* --- backup: ripristino --- */
+  function pushSmokes(i){
+    if(i >= log.length) return Promise.resolve();
+    var slice = log.slice(i, i+400).map(function(t){ return {user_id:sess.uid, ts:t}; });
+    return api("smokes", {method:"POST", body:slice,
+      prefer:"resolution=ignore-duplicates,return=minimal"})
+      .then(function(){ return pushSmokes(i+400); });
+  }
+  function pushOverrides(){
+    var rows = Object.keys(overrides).map(function(d){
+      return {user_id:sess.uid, day:d, expected:Number(overrides[d])};
+    });
+    if(!rows.length) return Promise.resolve();
+    return api("day_expected?on_conflict=user_id,day", {method:"POST", body:rows,
+      prefer:"resolution=merge-duplicates,return=minimal"});
+  }
+  function pushCfg(){
+    return api("settings?on_conflict=user_id", {method:"POST",
+      body:{user_id:sess.uid, baseline:Number(cfg.baseline),
+            pack_price:Number(cfg.packPrice), pack_size:Number(cfg.packSize)},
+      prefer:"resolution=merge-duplicates,return=minimal"});
+  }
+  function serverReplace(){
+    return api("smokes?user_id=eq." + sess.uid, {method:"DELETE", prefer:"return=minimal"})
+      .then(function(){ return api("day_expected?user_id=eq." + sess.uid, {method:"DELETE", prefer:"return=minimal"}); })
+      .then(pushSmokes.bind(null, 0)).then(pushOverrides).then(pushCfg);
+  }
+  function queueEverything(){
+    pend = log.map(function(t){ return {op:"a", ts:t}; });
+    dirtyCfg = true;
+    dirtyDays = {};
+    Object.keys(overrides).forEach(function(d){ dirtyDays[d] = 1; });
+  }
+
   $("importBtn").addEventListener("click", function(){ $("fileIn").click(); });
   $("fileIn").addEventListener("change", function(ev){
     var f = ev.target.files[0]; if(!f) return;
     var r = new FileReader();
     r.onload = function(){
+      var o;
       try{
-        var o = JSON.parse(r.result);
-        var arr = Array.isArray(o) ? o : o.log;
-        if(!Array.isArray(arr)) throw 0;
+        o = JSON.parse(r.result);
+        if(Array.isArray(o)) o = {log:o};
+        if(!o || !Array.isArray(o.log)) throw 0;
+      }catch(e){ toast("File di backup non valido"); ev.target.value = ""; return; }
+
+      var arr = o.log.map(Number).filter(function(t){ return isFinite(t) && t > 0; });
+      var when = o.exported_at ? new Date(o.exported_at) : null;
+      var descr = arr.length + " sigarette" + (when ? ", backup del " + pad(when.getDate()) + "/" + pad(when.getMonth()+1) + "/" + when.getFullYear() : "");
+
+      var replace = confirm(
+        "Backup letto: " + descr + ".\n\n" +
+        "OK = SOSTITUISCI tutto con il backup (i dati attuali vengono persi).\n" +
+        "Annulla = UNISCI il backup ai dati attuali."
+      );
+
+      if(replace){
+        log = arr.sort(num);
+        if(o.cfg){
+          if(isFinite(Number(o.cfg.baseline)))  cfg.baseline  = Number(o.cfg.baseline);
+          if(isFinite(Number(o.cfg.packPrice))) cfg.packPrice = Number(o.cfg.packPrice);
+          if(isFinite(Number(o.cfg.packSize)))  cfg.packSize  = Number(o.cfg.packSize);
+        }
+        overrides = {};
+        if(o.overrides) Object.keys(o.overrides).forEach(function(d){ overrides[d] = Number(o.overrides[d]); });
+        pend = []; dirtyCfg = false; dirtyDays = {};
+        saveLocal(); fillSettings(); render();
+        toast("Ripristino in corso…");
+        serverReplace().then(function(){
+          saveLocal(); toast("Ripristinate " + log.length + " voci"); sync();
+        }).catch(function(){
+          queueEverything(); saveLocal(); render();
+          toast("Ripristinato qui, invio al server in coda");
+        });
+      } else {
         var have = {}; log.forEach(function(t){ have[t] = 1; });
         var added = 0;
-        arr.map(Number).filter(isFinite).forEach(function(t){
-          if(t > 0 && !have[t]){ have[t] = 1; log.push(t); pend.push({op:"a", ts:t}); added++; }
+        arr.forEach(function(t){
+          if(!have[t]){ have[t] = 1; log.push(t); pend.push({op:"a", ts:t}); added++; }
         });
         if(o.overrides) Object.keys(o.overrides).forEach(function(d){
           if(overrides[d] === undefined){ overrides[d] = Number(o.overrides[d]); dirtyDays[d] = 1; }
         });
         log.sort(num); saveLocal(); render(); sync();
         toast(added + (added === 1 ? " voce aggiunta" : " voci aggiunte"));
-      }catch(e){ toast("File non valido"); }
+      }
       ev.target.value = "";
     };
     r.readAsText(f);
@@ -809,14 +1066,20 @@
   /* ---------------- avvio ---------------- */
   setMode("in");
   loadSess();
-  if(sess && sess.at){
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
+  if(sessionAlive()){
+    touchSession();
     showApp();
     refresh().then(sync).catch(function(){ online = false; render(); });
+  } else if(sess){
+    hardLogout("Sono passati più di " + SESSION_DAYS + " giorni. Accedi di nuovo.");
   }
   setInterval(renderClock, 1000);
   setInterval(function(){ if(sess && (pend.length || dirtyCfg || Object.keys(dirtyDays).length)) sync(); }, 30000);
   window.addEventListener("online", function(){ if(sess) sync(); });
-  document.addEventListener("visibilitychange", function(){ if(!document.hidden && sess) sync(); });
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden && sess){ touchSession(); renderSync(); sync(); }
+  });
 })();
 </script>
 </body>
