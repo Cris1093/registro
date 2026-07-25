@@ -16,6 +16,7 @@
     --ink:#0E141C; --ink-2:#161F2B; --ink-3:#1D2836; --line:#2B3849;
     --paper:#E9E5DB; --muted:#7C8A9C;
     --ember:#FF6B35; --ember-dim:#8A3B1E; --green:#7FB08A;
+    --gold:#E9B949; --bronze:#B9793F; --silver:#C4C8D0;
     --display:"Avenir Next Condensed","Avenir Next","Helvetica Neue",Helvetica,sans-serif;
     --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   }
@@ -136,6 +137,7 @@
   .stat .v{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.15;margin-top:6px;
     font-variant-numeric:tabular-nums}
   .stat .n{font-size:12px;color:var(--muted)}
+  .stat.wide{grid-column:1/-1}
   .up{color:var(--ember)} .down{color:var(--green)}
 
   /* ---------- grafico ---------- */
@@ -164,6 +166,42 @@
     border-radius:2px;cursor:pointer;flex:0 0 40px}
   .navb:disabled{opacity:.3;cursor:default}
   .navb:active:not(:disabled){border-color:var(--ember);color:var(--ember)}
+
+  /* ---------- sfide del mese ---------- */
+  .medalwrap{display:flex;align-items:center;gap:16px;margin-top:16px}
+  .mdisc{width:60px;height:60px;border-radius:50%;flex:0 0 60px;display:grid;place-items:center;
+    font-family:var(--display);font-weight:600;font-size:26px;color:#120803}
+  .mdisc.gold{background:radial-gradient(circle at 40% 35%,#F6D585,#D19E36);border:1px solid #F6D585}
+  .mdisc.silver{background:radial-gradient(circle at 40% 35%,#EEF0F3,#AEB4BF);border:1px solid #EEF0F3;color:#1a1c20}
+  .mdisc.bronze{background:radial-gradient(circle at 40% 35%,#D69A6B,#9C6238);border:1px solid #D69A6B;color:#1a0f06}
+  .mdisc.none{background:none;border:1px dashed var(--line);color:var(--muted);font-size:24px}
+  .mtitle{font-family:var(--display);font-weight:600;font-size:24px;line-height:1}
+  .msub{color:var(--muted);font-size:13px;margin-top:4px}
+  .chal{margin-top:18px;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+  .crow{display:flex;align-items:center;gap:12px;background:var(--ink-2);padding:13px 14px;border-bottom:1px solid var(--line)}
+  .crow:last-child{border-bottom:0}
+  .cdot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:var(--line)}
+  .cdot.met{background:var(--green)} .cdot.fail{background:var(--ember)}
+  .cbody{flex:1;min-width:0}
+  .ctitle{font-size:14px}
+  .cmeta{font-size:11px;color:var(--muted);margin-top:2px}
+  .cval{font-family:var(--display);font-weight:600;font-size:22px;font-variant-numeric:tabular-nums;
+    text-align:right;line-height:1;white-space:nowrap}
+  .cval small{font-size:11px;color:var(--muted);font-family:var(--mono);font-weight:400}
+  .mstrip{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+  .mcell{text-align:center;font-size:10px;color:var(--muted);width:36px}
+  .mmini{width:22px;height:22px;border-radius:50%;margin:0 auto 5px;border:1px solid transparent}
+  .mmini.gold{background:radial-gradient(circle at 40% 35%,#F6D585,#D19E36)}
+  .mmini.silver{background:radial-gradient(circle at 40% 35%,#EEF0F3,#AEB4BF)}
+  .mmini.bronze{background:radial-gradient(circle at 40% 35%,#D69A6B,#9C6238)}
+  .mmini.none{border:1px dashed var(--line)}
+  .mhist{margin-top:16px;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+  .mhrow{display:flex;align-items:center;gap:12px;background:var(--ink-2);padding:11px 14px;
+    border-bottom:1px solid var(--line);font-size:13px}
+  .mhrow:last-child{border-bottom:0}
+  .mhrow .mhm{flex:1;text-transform:capitalize}
+  .mhrow .mhl{color:var(--muted);font-size:12px}
+  .mhrow .mmini{margin:0}
 
   /* ---------- impostazioni / dati ---------- */
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
@@ -292,8 +330,55 @@
     <div class="stat"><div class="k">Media al giorno</div><div class="v" id="pAvg">—</div><div class="n" id="pAvgn">—</div></div>
     <div class="stat"><div class="k">Più a lungo senza</div><div class="v" id="pGap">—</div><div class="n">intervallo nel periodo</div></div>
     <div class="stat"><div class="k">Risparmio</div><div class="v" id="pEur">—</div><div class="n" id="pEurn">—</div></div>
+    <div class="stat wide"><div class="k">Speso in sigarette</div><div class="v" id="pSpent">—</div><div class="n" id="pSpentn">—</div></div>
   </div>
   <p class="hint" id="pHint"></p>
+
+  <hr class="rule">
+
+  <div class="eyebrow">Sfide del mese</div>
+  <div class="navrow">
+    <button class="navb" id="cmPrev" aria-label="Mese precedente">‹</button>
+    <span class="plab" id="cmLabel">—</span>
+    <button class="navb" id="cmNext" aria-label="Mese successivo" disabled>›</button>
+  </div>
+
+  <div class="medalwrap">
+    <div class="mdisc none" id="medalDisc">—</div>
+    <div>
+      <div class="mtitle" id="medalTitle">—</div>
+      <div class="msub" id="medalSub">—</div>
+    </div>
+  </div>
+
+  <div class="chal">
+    <div class="crow">
+      <span class="cdot" id="c1dot"></span>
+      <div class="cbody"><div class="ctitle">Max 1 sigaretta al giorno</div><div class="cmeta" id="c1meta">—</div></div>
+      <div class="cval" id="c1val">—</div>
+    </div>
+    <div class="crow">
+      <span class="cdot" id="c2dot"></span>
+      <div class="cbody"><div class="ctitle">48 ore di fila senza fumare</div><div class="cmeta" id="c2meta">—</div></div>
+      <div class="cval" id="c2val">—</div>
+    </div>
+    <div class="crow">
+      <span class="cdot" id="c3dot"></span>
+      <div class="cbody"><div class="ctitle">Giorni oltre le 4 sigarette</div><div class="cmeta" id="c3meta">—</div></div>
+      <div class="cval" id="c3val">—</div>
+    </div>
+    <div class="crow">
+      <span class="cdot" id="c4dot"></span>
+      <div class="cbody"><div class="ctitle">Massimo 20 € nel mese</div><div class="cmeta" id="c4meta">—</div></div>
+      <div class="cval" id="c4val">—</div>
+    </div>
+  </div>
+
+  <div class="mstrip" id="medalStrip"></div>
+  <p class="hint">Quattro sfide su quattro: oro. Tre: argento. Due: bronzo. Con una o zero, nessuna medaglia.</p>
+
+  <div class="eyebrow" style="margin-top:24px">Storico medaglie</div>
+  <div class="mhist" id="medalHistory"></div>
 
   <hr class="rule">
 
@@ -737,6 +822,7 @@
 
     $("undoBtn").disabled = !log.length;
     renderPeriod();
+    renderChallenges();
   }
 
   /* ---------------- analisi per periodo ---------------- */
@@ -744,6 +830,7 @@
               "luglio","agosto","settembre","ottobre","novembre","dicembre"];
   var MESIB = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
   var pKind = "w", pOff = 0, DAY = 86400000;
+  var HRS48 = 48*3600*1000, pmOff = 0;
 
   function midnight(ts){ var d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
 
@@ -785,8 +872,8 @@
     $("pNext").disabled = pOff === 0;
 
     if(effEnd <= r.start){
-      ["pN","pAvg","pGap","pEur"].forEach(function(id){ $(id).textContent = "—"; });
-      ["pNn","pAvgn","pEurn"].forEach(function(id){ $(id).textContent = "—"; });
+      ["pN","pAvg","pGap","pEur","pSpent"].forEach(function(id){ $(id).textContent = "—"; });
+      ["pNn","pAvgn","pEurn","pSpentn"].forEach(function(id){ $(id).textContent = "—"; });
       $("pHint").textContent = "Periodo non ancora iniziato.";
       return;
     }
@@ -823,6 +910,12 @@
       ? (savedCig >= 0 ? it(savedCig,0) + " non fumate" : it(-savedCig,0) + " oltre il previsto")
       : "nessun giorno registrato";
 
+    var spent = n*unitPrice();
+    $("pSpent").textContent = eur(spent);
+    $("pSpent").className = "v up";
+    $("pSpentn").textContent = n + (n === 1 ? " sigaretta · " : " sigarette · ")
+      + eur(spent/days) + "/giorno";
+
     $("pHint").textContent = counted && counted < days
       ? "Il risparmio conta solo i " + counted + " giorni dopo la prima sigaretta registrata."
       : "L'intervallo più lungo è calcolato dentro i confini del periodo selezionato.";
@@ -836,6 +929,132 @@
   });
   $("pPrev").addEventListener("click", function(){ pOff++; renderPeriod(); });
   $("pNext").addEventListener("click", function(){ if(pOff > 0){ pOff--; renderPeriod(); } });
+
+  /* ---------------- sfide del mese ---------------- */
+  function monthFromOffset(off){ var d = new Date(); return new Date(d.getFullYear(), d.getMonth()-off, 1); }
+  function maxMonthsBack(){
+    if(!log.length) return 0;
+    var n = new Date(), f = new Date(log[0]);
+    return (n.getFullYear()*12 + n.getMonth()) - (f.getFullYear()*12 + f.getMonth());
+  }
+
+  function computeMonth(y, m){
+    var now = Date.now();
+    var mStart = new Date(y, m, 1).getTime();
+    var mEnd = new Date(y, m+1, 1).getTime();
+    var inProgress = now >= mStart && now < mEnd;
+    var evalEnd = Math.min(now, mEnd);
+    var effStart = log.length ? Math.max(mStart, midnight(log[0])) : mStart;
+
+    var cnt = countsByDay(), lowDays = 0, heavyDays = 0, countedDays = 0;
+    if(evalEnd > effStart){
+      var cur = new Date(effStart); cur.setHours(0,0,0,0);
+      var last = new Date(evalEnd - 1); last.setHours(0,0,0,0);
+      while(cur.getTime() <= last.getTime()){
+        var c = cnt[dstr(cur.getTime())] || 0;
+        countedDays++;
+        if(c <= 1) lowDays++;
+        if(c > 4) heavyDays++;
+        cur.setDate(cur.getDate()+1);
+      }
+    }
+
+    var gaps48 = 0;
+    for(var i = 0; i < log.length; i++){
+      var a = log[i], b = (i+1 < log.length) ? log[i+1] : now;
+      if(b - a >= HRS48){
+        var mile = a + HRS48;
+        if(mile >= mStart && mile < mEnd && mile <= now) gaps48++;
+      }
+    }
+
+    var nMonth = 0;
+    for(var j = 0; j < log.length; j++){ if(log[j] >= mStart && log[j] < mEnd) nMonth++; }
+    var spent = nMonth * unitPrice();
+
+    var c1 = lowDays >= 15, c2 = gaps48 >= 2, c3 = countedDays > 0 && heavyDays <= 4;
+    var c4 = countedDays > 0 && spent <= 20;
+    var passed = (c1?1:0) + (c2?1:0) + (c3?1:0) + (c4?1:0);
+    return {
+      lowDays:lowDays, gaps48:gaps48, heavyDays:heavyDays, countedDays:countedDays,
+      nMonth:nMonth, spent:spent,
+      inProgress:inProgress, noData:countedDays === 0 && gaps48 === 0,
+      c1:c1, c2:c2, c3:c3, c4:c4, passed:passed,
+      medal: passed >= 4 ? "gold" : passed === 3 ? "silver" : passed === 2 ? "bronze" : "none"
+    };
+  }
+
+  function medalName(medal){
+    return medal === "gold" ? "Medaglia d'oro" : medal === "silver" ? "Medaglia d'argento"
+      : medal === "bronze" ? "Medaglia di bronzo" : "Nessuna medaglia";
+  }
+
+  function setChal(idx, met, val, valSuffix, meta){
+    $("c"+idx+"dot").className = "cdot " + (met ? "met" : "fail");
+    $("c"+idx+"val").innerHTML = val + (valSuffix ? ' <small>' + valSuffix + '</small>' : '');
+    $("c"+idx+"meta").textContent = meta;
+  }
+
+  function renderChallenges(){
+    var base = monthFromOffset(pmOff), y = base.getFullYear(), m = base.getMonth();
+    $("cmLabel").textContent = MESI[m] + " " + y;
+    $("cmNext").disabled = pmOff === 0;
+    $("cmPrev").disabled = pmOff >= maxMonthsBack();
+
+    var r = computeMonth(y, m);
+    var disc = $("medalDisc");
+    disc.className = "mdisc " + r.medal;
+    disc.textContent = r.medal === "none" ? "—" : r.passed;
+    $("medalTitle").textContent = medalName(r.medal);
+    $("medalSub").textContent = r.noData ? "Nessun dato per questo mese."
+      : r.passed + (r.passed === 1 ? " sfida superata" : " sfide superate")
+        + (r.inProgress ? " · mese in corso" : "");
+
+    setChal(1, r.c1, r.lowDays, "/ 15",
+      "Giorni con al più 1 sigaretta — obiettivo almeno 15" + (r.inProgress && !r.c1 ? " (in corso)" : ""));
+    setChal(2, r.c2, r.gaps48, "/ 2",
+      "Volte oltre le 48 ore continuative — obiettivo almeno 2" + (r.inProgress && !r.c2 ? " (in corso)" : ""));
+    setChal(3, r.c3, r.heavyDays, "/ 4 max",
+      r.countedDays === 0 ? "Nessun giorno registrato"
+        : "Giorni con 5+ sigarette — al massimo 4" + (r.inProgress && r.c3 ? " (finora ok)" : ""));
+    setChal(4, r.c4, eur(r.spent), "/ 20 € max",
+      r.countedDays === 0 ? "Nessun giorno registrato"
+        : r.nMonth + (r.nMonth === 1 ? " sigaretta" : " sigarette") + " nel mese"
+          + (r.inProgress && r.c4 ? " (finora ok)" : ""));
+
+    var strip = $("medalStrip"); strip.innerHTML = "";
+    var span = Math.min(6, maxMonthsBack() + 1);
+    for(var i = span-1; i >= 0; i--){
+      var b = monthFromOffset(i), rr = computeMonth(b.getFullYear(), b.getMonth());
+      var cell = document.createElement("div"); cell.className = "mcell";
+      var disc2 = document.createElement("div"); disc2.className = "mmini " + rr.medal;
+      var lab = document.createElement("div");
+      lab.textContent = MESIB[b.getMonth()] + (b.getFullYear() !== new Date().getFullYear() ? " " + String(b.getFullYear()).slice(2) : "");
+      cell.appendChild(disc2); cell.appendChild(lab); strip.appendChild(cell);
+    }
+
+    var hist = $("medalHistory"); hist.innerHTML = "";
+    var back = maxMonthsBack();
+    if(!log.length){
+      hist.innerHTML = '<div class="mhrow"><span class="mhm">—</span><span class="mhl">nessun mese registrato</span></div>';
+    } else {
+      for(var k = 0; k <= back; k++){
+        var mb = monthFromOffset(k), mr = computeMonth(mb.getFullYear(), mb.getMonth());
+        var row = document.createElement("div"); row.className = "mhrow";
+        var d3 = document.createElement("div"); d3.className = "mmini " + mr.medal;
+        var name = document.createElement("span"); name.className = "mhm";
+        name.textContent = MESI[mb.getMonth()] + " " + mb.getFullYear();
+        var lv = document.createElement("span"); lv.className = "mhl";
+        lv.textContent = mr.noData ? "nessun dato"
+          : (mr.medal === "none" ? "nessuna" : medalName(mr.medal).replace("Medaglia d'","").replace("Medaglia di ",""))
+            + " · " + mr.passed + "/4" + (mr.inProgress ? " (in corso)" : "");
+        row.appendChild(d3); row.appendChild(name); row.appendChild(lv); hist.appendChild(row);
+      }
+    }
+  }
+
+  $("cmPrev").addEventListener("click", function(){ if(pmOff < maxMonthsBack()){ pmOff++; renderChallenges(); } });
+  $("cmNext").addEventListener("click", function(){ if(pmOff > 0){ pmOff--; renderChallenges(); } });
 
   /* ---------------- azioni ---------------- */
   $("addBtn").addEventListener("click", function(){
