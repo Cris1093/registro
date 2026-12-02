@@ -249,7 +249,7 @@
 
   <div class="sync">
     <span class="dot off" id="dot"></span><span id="syncTxt">avvio…</span>
-    <span class="who" id="who"></span><span class="ver" id="ver">v9</span>
+    <span class="who" id="who"></span><span class="ver" id="ver">v10</span>
   </div>
 
   <div class="eyebrow" id="clockLabel">Senza fumare da</div>
@@ -561,13 +561,23 @@
     return fetch(SUPA_URL + "/rest/v1/" + path, {
       method:opts.method || "GET", headers:h,
       body:opts.body ? JSON.stringify(opts.body) : undefined
+    }).catch(function(){
+      var e = new Error("rete"); e.net = true; throw e;   // fetch fallita = rete
     }).then(function(r){
       if(r.status === 401 && !retry){
         return refresh().then(function(){ return api(path, opts, true); });
       }
-      if(!r.ok) return r.text().then(function(t){ throw new Error(t); });
+      if(!r.ok) return r.text().then(function(t){
+        var e = new Error(t || ("HTTP " + r.status)); e.status = r.status; throw e;
+      });
       return r.text().then(function(t){ return t ? JSON.parse(t) : null; });
     });
+  }
+  // Errore "definitivo" del server (richiesta non accettabile): 400,409,422,403.
+  // Un 401 è già gestito dal refresh; tutto il resto, rete inclusa, è transitorio.
+  function isClientError(e){
+    if(!e || e.net) return false;
+    return e.status === 400 || e.status === 409 || e.status === 422 || e.status === 403 || e.status === 404;
   }
 
   /* ---------------- cache locale ---------------- */
@@ -598,6 +608,12 @@
     syncing = true; var smokesPulled = false; renderSync();
     var chain = Promise.resolve();
 
+    var netError = false;
+
+    // Ogni operazione in coda è indipendente: un errore su una non ferma
+    // le altre. Un rifiuto DEFINITIVO del server (4xx) scarta l'operazione,
+    // così non resta a bloccare la coda in eterno; un errore di RETE la
+    // lascia in coda per il prossimo tentativo.
     pend.slice().forEach(function(op){
       chain = chain.then(function(){
         var p = op.op === "a"
@@ -606,6 +622,10 @@
           : api("smokes?ts=eq." + op.ts, {method:"DELETE", prefer:"return=minimal"});
         return p.then(function(){
           var i = pend.indexOf(op); if(i > -1) pend.splice(i,1); saveLocal();
+        }).catch(function(e){
+          if(isClientError(e)){                       // rifiuto definitivo: scarto
+            var i = pend.indexOf(op); if(i > -1) pend.splice(i,1); saveLocal();
+          } else { netError = true; }                 // rete: riprovo dopo
         });
       });
     });
@@ -616,7 +636,8 @@
           method:"POST",
           body:{user_id:sess.uid, baseline:Number(cfg.baseline), pack_price:Number(cfg.packPrice), pack_size:Number(cfg.packSize)},
           prefer:"resolution=merge-duplicates,return=minimal"
-        }).then(function(){ dirtyCfg = false; saveLocal(); });
+        }).then(function(){ dirtyCfg = false; saveLocal(); })
+          .catch(function(e){ if(isClientError(e)){ dirtyCfg = false; } else { netError = true; } });
       });
     }
 
@@ -626,12 +647,16 @@
           method:"POST",
           body:{user_id:sess.uid, day:day, expected:Number(overrides[day])},
           prefer:"resolution=merge-duplicates,return=minimal"
-        }).then(function(){ delete dirtyDays[day]; saveLocal(); });
+        }).then(function(){ delete dirtyDays[day]; saveLocal(); })
+          .catch(function(e){ if(isClientError(e)){ delete dirtyDays[day]; } else { netError = true; } });
       });
     });
 
     return chain.then(function(){
-      if(pend.length || dirtyCfg || Object.keys(dirtyDays).length) return null;
+      // Il pull viene SEMPRE eseguito, anche con operazioni ancora in coda:
+      // la riconciliazione rimette la coda sopra i dati del server, quindi
+      // lo schermo riflette sempre la verità del server + ciò che manca da
+      // inviare. Una coda inceppata non può più congelare il display.
 
       // Le tre letture sono INDIPENDENTI: se una fallisce, le altre
       // aggiornano comunque lo schermo. Il pull delle sigarette è ciò
@@ -673,6 +698,7 @@
       return Promise.all(pulls).then(function(){ saveLocal(); });
     }).then(function(){
       if(smokesPulled){ online = true; lastSync = Date.now(); }
+      if(netError) online = false;
       syncing = false; render();
       if(syncAgain){ syncAgain = false; sync(); }
     }).catch(function(){
