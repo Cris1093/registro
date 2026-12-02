@@ -1059,6 +1059,7 @@
   /* ---------------- azioni ---------------- */
   $("addBtn").addEventListener("click", function(){
     var ts = Date.now();
+    if(log.length && ts <= log[log.length-1]) ts = log[log.length-1] + 1;
     log.push(ts); pend.push({op:"a", ts:ts}); saveLocal(); render();
     this.classList.remove("pulse"); void this.offsetWidth; this.classList.add("pulse");
     if(navigator.vibrate) navigator.vibrate(12);
