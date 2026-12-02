@@ -65,7 +65,8 @@
   .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex:0 0 6px}
   .dot.ok{background:var(--green)} .dot.wait{background:var(--ember)} .dot.off{background:var(--line)}
   .sync .who{margin-left:auto;text-transform:none;letter-spacing:.04em;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+    text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+  .sync .ver{margin-left:10px;flex:0 0 auto;color:var(--ember);letter-spacing:.1em}
 
   /* ---------- contatore ---------- */
   .clock-val{font-family:var(--display);font-weight:600;font-size:clamp(52px,17vw,76px);line-height:.94;
@@ -248,7 +249,7 @@
 
   <div class="sync">
     <span class="dot off" id="dot"></span><span id="syncTxt">avvio…</span>
-    <span class="who" id="who"></span>
+    <span class="who" id="who"></span><span class="ver" id="ver">v8</span>
   </div>
 
   <div class="eyebrow" id="clockLabel">Senza fumare da</div>
