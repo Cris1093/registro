@@ -590,8 +590,10 @@
   }
 
   /* ---------------- sync ---------------- */
+  var syncAgain = false;
   function sync(){
-    if(!sess || syncing || !configured()) return Promise.resolve();
+    if(!sess || !configured()) return Promise.resolve();
+    if(syncing){ syncAgain = true; return Promise.resolve(); }
     syncing = true; renderSync();
     var chain = Promise.resolve();
 
@@ -634,18 +636,30 @@
         api("settings?select=baseline,pack_price,pack_size&limit=1"),
         api("day_expected?select=day,expected&limit=100000")
       ]).then(function(res){
-        log = (res[0]||[]).map(function(r){ return Number(r.ts); }).filter(isFinite).sort(num);
-        if(res[1] && res[1].length){
+        var server = (res[0]||[]).map(function(r){ return Number(r.ts); }).filter(isFinite);
+        // Riapplico la coda locale sopra i dati del server: qualunque tap
+        // aggiunto durante il sync, o non ancora confermato, resta visibile.
+        var have = {}; server.forEach(function(t){ have[t] = 1; });
+        pend.forEach(function(op){
+          if(op.op === "a" && !have[op.ts]){ have[op.ts] = 1; server.push(op.ts); }
+          else if(op.op === "d" && have[op.ts]){ have[op.ts] = 0; }
+        });
+        log = server.filter(function(t){ return have[t]; }).sort(num);
+        if(res[1] && res[1].length && !dirtyCfg){
           cfg = {baseline:Number(res[1][0].baseline), packPrice:Number(res[1][0].pack_price), packSize:Number(res[1][0].pack_size)};
         }
-        overrides = {};
-        (res[2]||[]).forEach(function(r){ overrides[r.day] = Number(r.expected); });
+        var ov = {};
+        (res[2]||[]).forEach(function(r){ ov[r.day] = Number(r.expected); });
+        Object.keys(dirtyDays).forEach(function(d){ ov[d] = Number(overrides[d]); });
+        overrides = ov;
         saveLocal(); fillSettings();
       });
     }).then(function(){
       online = true; lastSync = Date.now(); syncing = false; render();
+      if(syncAgain){ syncAgain = false; sync(); }
     }).catch(function(){
       online = false; syncing = false; render();
+      if(syncAgain){ syncAgain = false; }
     });
   }
 
