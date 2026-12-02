@@ -249,7 +249,7 @@
 
   <div class="sync">
     <span class="dot off" id="dot"></span><span id="syncTxt">avvio…</span>
-    <span class="who" id="who"></span><span class="ver" id="ver">v10</span>
+    <span class="who" id="who"></span><span class="ver" id="ver">v11</span>
   </div>
 
   <div class="eyebrow" id="clockLabel">Senza fumare da</div>
@@ -573,6 +573,22 @@
       return r.text().then(function(t){ return t ? JSON.parse(t) : null; });
     });
   }
+  // Supabase restituisce al massimo 1000 righe per richiesta: scarico a pagine
+  // finché il server non ha più nulla da dare. Senza questo, oltre le 1000
+  // sigarette le più recenti venivano tagliate fuori.
+  function fetchAll(pathBase){
+    var all = [], PAGE = 1000;
+    function page(off){
+      var sep = pathBase.indexOf("?") > -1 ? "&" : "?";
+      return api(pathBase + sep + "limit=" + PAGE + "&offset=" + off).then(function(rows){
+        rows = rows || [];
+        all = all.concat(rows);
+        return rows.length > 0 ? page(off + rows.length) : all;
+      });
+    }
+    return page(0);
+  }
+
   // Errore "definitivo" del server (richiesta non accettabile): 400,409,422,403.
   // Un 401 è già gestito dal refresh; tutto il resto, rete inclusa, è transitorio.
   function isClientError(e){
@@ -665,7 +681,7 @@
       var pulls = [];
 
       pulls.push(
-        api("smokes?select=ts&order=ts.asc&limit=100000").then(function(rows){
+        fetchAll("smokes?select=ts&order=ts.asc").then(function(rows){
           var server = (rows||[]).map(function(r){ return Number(r.ts); }).filter(isFinite);
           var have = {}; server.forEach(function(t){ have[t] = 1; });
           pend.forEach(function(op){
@@ -687,7 +703,7 @@
       );
 
       pulls.push(
-        api("day_expected?select=day,expected&limit=100000").then(function(rows){
+        fetchAll("day_expected?select=day,expected&order=day.asc").then(function(rows){
           var ov = {};
           (rows||[]).forEach(function(r){ ov[r.day] = Number(r.expected); });
           Object.keys(dirtyDays).forEach(function(d){ ov[d] = Number(overrides[d]); });
